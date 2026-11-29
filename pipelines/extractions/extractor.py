@@ -1,6 +1,7 @@
 import csv
 import logging
 import os
+import time
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -15,6 +16,8 @@ logger = logging.getLogger(__name__)
 
 _PAGE_SIZE = 1000
 _CHILD_ID_BATCH_SIZE = 100
+_MAX_REQUEST_ATTEMPTS = 3
+_RETRY_BACKOFF_SECONDS = 0.5
 _SOURCE_TABLES = {
     "children": ("tbl_children", None),
     "assessment": ("tbl_assessments", "date_measured"),
@@ -146,13 +149,27 @@ class WeighToGoExtractor:
                 ("limit", str(_PAGE_SIZE)),
                 ("offset", str(offset)),
             ]
-            response = requests.get(
-                f"{self.rest_url}/{table_name}",
-                headers=self.headers,
-                params=params,
-                timeout=self.timeout,
-            )
-            response.raise_for_status()
+            for attempt in range(_MAX_REQUEST_ATTEMPTS):
+                try:
+                    response = requests.get(
+                        f"{self.rest_url}/{table_name}",
+                        headers=self.headers,
+                        params=params,
+                        timeout=self.timeout,
+                    )
+                    response.raise_for_status()
+                    break
+                except (
+                    requests.exceptions.ConnectionError,
+                    requests.exceptions.Timeout,
+                ) as error:
+                    if attempt + 1 == _MAX_REQUEST_ATTEMPTS:
+                        raise RuntimeError(
+                            "Supabase REST request failed after "
+                            f"{_MAX_REQUEST_ATTEMPTS} attempts for {table_name}; "
+                            "check network access and retry the batch."
+                        ) from error
+                    time.sleep(_RETRY_BACKOFF_SECONDS * (2 ** attempt))
             page = response.json()
             if not isinstance(page, list) or not all(
                 isinstance(row, dict) for row in page

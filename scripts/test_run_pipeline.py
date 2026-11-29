@@ -56,6 +56,38 @@ class TestRunPipeline(unittest.TestCase):
             run_pipeline("2026-10", extractor=extractor)
         extractor.extract_batch.assert_not_called()
 
+    def test_optional_loader_receives_approved_handoff(self):
+        inputs = load_inputs()
+        extractor = MagicMock()
+        extractor.connect.return_value = True
+        extractor.extract_batch.side_effect = [
+            inputs["assessments"],
+            inputs["supplements"],
+            inputs["children"],
+        ]
+        extractor.validate_extraction.return_value = True
+        csv_writer = WeighToGoExtractor(
+            supabase_url="https://project.supabase.co",
+            api_key="test-key",
+        )
+        extractor.save_batch_csv.side_effect = csv_writer.save_batch_csv
+        loader = MagicMock()
+        loader.load.return_value = MagicMock(
+            status="COMMITTED",
+            load_run_id="LOAD_TEST",
+        )
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            result = run_pipeline(
+                "2026-10",
+                output_root=Path(temp_dir),
+                extractor=extractor,
+                loader=loader,
+            )
+
+        self.assertEqual(result.status, "APPROVED")
+        loader.load.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

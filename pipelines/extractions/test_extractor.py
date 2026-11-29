@@ -114,6 +114,23 @@ class TestWeighToGoExtractor(unittest.TestCase):
         self.assertEqual(mock_get.call_args_list[0].kwargs["params"][-1], ("offset", "0"))
         self.assertEqual(mock_get.call_args_list[1].kwargs["params"][-1], ("offset", "2"))
 
+    @patch("pipelines.extractions.extractor.time.sleep")
+    @patch("pipelines.extractions.extractor.requests.get")
+    def test_retries_transient_connection_reset(self, mock_get, mock_sleep):
+        response = MagicMock()
+        response.json.return_value = [{"id": "assessment-1"}]
+        response.raise_for_status.return_value = None
+        mock_get.side_effect = [
+            requests.exceptions.ConnectionError("reset"),
+            response,
+        ]
+
+        result = self.extractor.extract_batch("assessment", "2026-10")
+
+        self.assertEqual(result, [{"id": "assessment-1"}])
+        self.assertEqual(mock_get.call_count, 2)
+        mock_sleep.assert_called_once_with(0.5)
+
     @patch("pipelines.extractions.extractor.requests.get")
     def test_connection_failure_is_reported(self, mock_get):
         mock_get.side_effect = requests.exceptions.ConnectionError("offline")

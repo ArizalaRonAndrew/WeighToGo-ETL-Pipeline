@@ -13,6 +13,7 @@ from pipelines.transformation.health_trends import (
     save_transformation_result,
     transform_batch,
 )
+from pipelines.loading.loader import TargetLoader
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,6 +36,7 @@ def run_pipeline(
     period: str,
     output_root: Optional[Path] = None,
     extractor: Optional[WeighToGoExtractor] = None,
+    loader: Optional[TargetLoader] = None,
 ) -> TransformationResult:
     """Fetch all source tables, validate them, transform, and save CSV reports."""
     batch_start, batch_end = month_window(period)
@@ -93,7 +95,21 @@ def run_pipeline(
         f"Transformation status: {result.status}; "
         f"read={total_read}, output={total_output}, rejected={total_rejected}"
     )
-    print(f"Transformation reports: {saved['run_summary'].parent}")
+    handoff_directory = saved["run_summary"].parent
+    print(f"Transformation reports: {handoff_directory}")
+    if loader is not None:
+        load_result = loader.load(
+            result,
+            handoff_location=str(handoff_directory),
+        )
+        print(
+            f"Load status: {load_result.status}; "
+            f"load_run_id={load_result.load_run_id}"
+        )
+        if load_result.status not in ("COMMITTED", "AUDIT_ONLY"):
+            raise RuntimeError(
+                f"Target load failed: {load_result.error_summary or load_result.status}"
+            )
     return result
 
 
@@ -109,10 +125,18 @@ def main() -> int:
         required=True,
         help="Monthly batch in YYYY-MM format, for example 2026-10",
     )
+    parser.add_argument(
+        "--load",
+        action="store_true",
+        help="Load the approved transformation handoff to the configured PostgreSQL target",
+    )
     args = parser.parse_args()
 
     try:
-        result = run_pipeline(args.period)
+        result = run_pipeline(
+            args.period,
+            loader=TargetLoader() if args.load else None,
+        )
     except (RuntimeError, ValueError) as error:
         print(f"Pipeline failed: {error}", file=sys.stderr)
         return 1

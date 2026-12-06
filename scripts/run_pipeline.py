@@ -37,6 +37,7 @@ def run_pipeline(
     output_root: Optional[Path] = None,
     extractor: Optional[WeighToGoExtractor] = None,
     loader: Optional[TargetLoader] = None,
+    correct_source_age_mismatches: bool = False,
 ) -> TransformationResult:
     """Fetch all source tables, validate them, transform, and save CSV reports."""
     batch_start, batch_end = month_window(period)
@@ -76,6 +77,7 @@ def run_pipeline(
         parent_extraction_run_id=extraction_run_id,
         batch_start=batch_start.isoformat(),
         batch_end=batch_end.isoformat(),
+        correct_source_age_mismatches=correct_source_age_mismatches,
     )
     saved = save_transformation_result(
         result,
@@ -95,6 +97,12 @@ def run_pipeline(
         f"Transformation status: {result.status}; "
         f"read={total_read}, output={total_output}, rejected={total_rejected}"
     )
+    if correct_source_age_mismatches:
+        corrected_ages = sum(
+            item.get("check_name") == "source age correction"
+            for item in result.validations
+        )
+        print(f"Source ages reconciled from DOB: {corrected_ages}")
     handoff_directory = saved["run_summary"].parent
     print(f"Transformation reports: {handoff_directory}")
     if loader is not None:
@@ -130,12 +138,21 @@ def main() -> int:
         action="store_true",
         help="Load the approved transformation handoff to the configured PostgreSQL target",
     )
+    parser.add_argument(
+        "--correct-source-age-mismatches",
+        action="store_true",
+        help=(
+            "Use DOB-derived ages when valid source ages disagree, record each "
+            "correction, and preserve the original extracted CSVs"
+        ),
+    )
     args = parser.parse_args()
 
     try:
         result = run_pipeline(
             args.period,
             loader=TargetLoader() if args.load else None,
+            correct_source_age_mismatches=args.correct_source_age_mismatches,
         )
     except (RuntimeError, ValueError) as error:
         print(f"Pipeline failed: {error}", file=sys.stderr)

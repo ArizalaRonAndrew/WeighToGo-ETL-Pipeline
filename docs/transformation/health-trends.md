@@ -128,6 +128,12 @@ Acceptance threshold is based on the total input rows across all three source ta
 
 The rate is `sum(records_rejected) / sum(records_read)`; an empty input has a zero rate but still requires the operator to confirm that the batch is expected before approval. Rejection records remain quarantined for review regardless of the run decision.
 
+By default, a source age that disagrees with the DOB-derived age leaves the batch in `MANUAL_REVIEW`. When DOB is confirmed as authoritative, the operator may run with `--correct-source-age-mismatches`: the fact uses the DOB-derived age, each correction is recorded as an INFO validation, and the original extracted CSV remains unchanged. This option does not repair missing/invalid ages, which remain quarantined under S-03, and it does not update the source database. Example:
+
+```powershell
+python -m scripts.run_pipeline --period 2026-04 --load --correct-source-age-mismatches
+```
+
 Run metadata includes `run_id`, `parent_extraction_run_id`, deterministic `batch_id`, batch window, start/end timestamps, status, per-table records read/output/rejected, applied rule counts, profile rows, and validation results. Audit and quarantine retention is 12 months; deletion is a monthly scheduled, database-owner-managed job. Restrict write access to the pipeline service account, read access to authorized maintainers/MNAO reviewers, and administration to DBAs. The SQL schema does not create roles or a retention job because target role names and deployment privileges are not configured.
 
 ## 9. Use

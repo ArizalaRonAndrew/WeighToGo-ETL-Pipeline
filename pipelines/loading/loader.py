@@ -112,7 +112,10 @@ def create_psycopg_connection(dsn: Optional[str] = None, timeout: int = 10):
     if "sslmode=" not in connection_string:
         kwargs["sslmode"] = "require"
     try:
-        return psycopg.connect(connection_string, **kwargs)
+        connection = psycopg.connect(connection_string, **kwargs)
+        if hasattr(connection, "prepare_threshold"):
+            connection.prepare_threshold = None
+        return connection
     except psycopg.OperationalError as error:
         raise LoadValidationError(
             "Could not connect to PostgreSQL; verify the Supabase hostname, "

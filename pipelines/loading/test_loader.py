@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 from pipelines.loading.loader import (
     LoadValidationError,
@@ -87,6 +88,18 @@ class TestLoader(unittest.TestCase):
             "full Supabase database connection string",
         ):
             create_psycopg_connection("postgresql://not-a-complete-url")
+
+    def test_connection_disables_automatic_prepared_statements(self):
+        connection = Mock()
+        connection.prepare_threshold = 5
+
+        with patch("psycopg.connect", return_value=connection):
+            result = create_psycopg_connection(
+                "postgresql://user:password@localhost:5432/database"
+            )
+
+        self.assertIs(result, connection)
+        self.assertIsNone(connection.prepare_threshold)
 
 
 if __name__ == "__main__":

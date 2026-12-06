@@ -1,2 +1,4 @@
 requests>=2.31,<3
 psycopg[binary]>=3.2,<4
+streamlit>=1.49,<2
+altair>=5,<6

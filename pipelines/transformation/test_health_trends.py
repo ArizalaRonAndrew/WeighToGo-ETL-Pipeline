@@ -154,6 +154,37 @@ class TestTransformHealthTrends(unittest.TestCase):
         self.assertEqual(result.quarantine_records[0]["rule_id"], "B-03")
         self.assertEqual(result.status, "MANUAL_REVIEW")
 
+    def test_source_age_mismatch_stays_in_manual_review_by_default(self):
+        result = run_transform(
+            assessments=[assessment(age_in_months=31)],
+            supplements=[],
+        )
+
+        self.assertEqual(result.fact_assessment[0]["age_months"], 32)
+        self.assertEqual(result.status, "MANUAL_REVIEW")
+        self.assertTrue(
+            any(
+                item["check_name"] == "source age consistency"
+                for item in result.validations
+            )
+        )
+
+    def test_opt_in_corrects_source_age_mismatch_using_dob_derived_age(self):
+        result = run_transform(
+            assessments=[assessment(age_in_months=31)],
+            supplements=[],
+            correct_source_age_mismatches=True,
+        )
+
+        self.assertEqual(result.fact_assessment[0]["age_months"], 32)
+        self.assertEqual(result.status, "APPROVED")
+        correction = next(
+            item for item in result.validations
+            if item["check_name"] == "source age correction"
+        )
+        self.assertEqual(correction["severity"], "INFO")
+        self.assertTrue(correction["passed"])
+
     def test_negative_measurement_is_quarantined_and_profiled(self):
         result = run_transform(
             assessments=[assessment(weight=-1)],

@@ -479,6 +479,7 @@ def transform_batch(
     batch_end: str,
     run_id: Optional[str] = None,
     as_of_date: Optional[date] = None,
+    correct_source_age_mismatches: bool = False,
 ) -> TransformationResult:
     """Profile, clean, standardize, validate, and transform one extraction batch.
 
@@ -942,16 +943,29 @@ def transform_batch(
             **status_values,
         }
         if source_age is None or source_age != age_months:
-            result.validations.append({
-                "check_name": "source age consistency",
-                "severity": "WARNING",
-                "table_name": "tbl_assessments",
-                "record_id": str(row["id"]),
-                "message": (
-                    "source age_in_months is missing/invalid or differs "
-                    "from DOB-derived age"
-                ),
-            })
+            if correct_source_age_mismatches:
+                result.validations.append({
+                    "check_name": "source age correction",
+                    "severity": "INFO",
+                    "table_name": "tbl_assessments",
+                    "record_id": str(row["id"]),
+                    "passed": True,
+                    "message": (
+                        "DOB-derived age_months is used in the fact; the raw "
+                        "source age remains unchanged in the extraction."
+                    ),
+                })
+            else:
+                result.validations.append({
+                    "check_name": "source age consistency",
+                    "severity": "WARNING",
+                    "table_name": "tbl_assessments",
+                    "record_id": str(row["id"]),
+                    "message": (
+                        "source age_in_months is missing/invalid or differs "
+                        "from DOB-derived age"
+                    ),
+                })
         result.fact_assessment.append(fact)
 
     for row in active["tbl_supplements"]:
@@ -1011,15 +1025,28 @@ def transform_batch(
             continue
         _record_rule(result, "B-05")
         if source_age != derived_age:
-            result.validations.append({
-                "check_name": "source age consistency",
-                "severity": "WARNING",
-                "table_name": "tbl_supplements",
-                "record_id": str(row["id"]),
-                "message": (
-                    "source age_in_months differs from DOB-derived age"
-                ),
-            })
+            if correct_source_age_mismatches:
+                result.validations.append({
+                    "check_name": "source age correction",
+                    "severity": "INFO",
+                    "table_name": "tbl_supplements",
+                    "record_id": str(row["id"]),
+                    "passed": True,
+                    "message": (
+                        "DOB-derived age_months is used in the fact; the raw "
+                        "source age remains unchanged in the extraction."
+                    ),
+                })
+            else:
+                result.validations.append({
+                    "check_name": "source age consistency",
+                    "severity": "WARNING",
+                    "table_name": "tbl_supplements",
+                    "record_id": str(row["id"]),
+                    "message": (
+                        "source age_in_months differs from DOB-derived age"
+                    ),
+                })
         result.fact_supplement.append({
             "batch_id": batch_id,
             "run_id": result.run_id,

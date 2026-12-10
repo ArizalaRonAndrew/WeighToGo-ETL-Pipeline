@@ -340,78 +340,57 @@ def main() -> None:
     import psycopg
     import streamlit as st
 
-    st.set_page_config(
-        page_title="WeighToGo | Health Overview",
-        page_icon="W",
-        layout="wide",
-        initial_sidebar_state="collapsed",
-    )
+    st.set_page_config(page_title="WeighToGo", page_icon="W", layout="wide", initial_sidebar_state="collapsed")
     st.markdown(
         """
         <style>
-        :root {
-            --ink: #172B4D;
-            --muted: #667085;
-            --canvas: #F4F7FA;
-            --surface: #FFFFFF;
-            --line: #E4EAF0;
-            --teal: #148A8A;
-            --blue: #4776C5;
-            --amber: #E5A33B;
-        }
-        [data-testid="stAppViewContainer"] { background: var(--canvas); }
-        [data-testid="stHeader"] { background: rgba(244,247,250,.9); }
+        :root { --ink:#1E3F2F; --body:#2D3B34; --muted:#64746C; --canvas:#F4F6F5; --line:#DCE5E0; --pine:#3A6F56; --forest:#28543F; --mint:#EBF2EE; }
+        [data-testid="stAppViewContainer"] { background:var(--canvas); color:var(--body); height:100vh; overflow:hidden; }
+        [data-testid="stToolbar"], [data-testid="stDecoration"], .stDeployButton,
+        header[data-testid="stHeader"] { display:none !important; }
         [data-testid="stSidebar"], [data-testid="collapsedControl"] { display:none; }
-        .block-container { max-width: 1440px; padding-top: 2rem; padding-bottom: 3rem; }
-        .hero {
-            padding: 1.65rem 1.9rem; margin-bottom: 1.2rem;
-            border: 1px solid #DCE7EE; border-radius: 18px;
-            background: linear-gradient(115deg, #102B46 0%, #17435A 72%, #176B70 100%);
-            box-shadow: 0 8px 26px rgba(23,43,77,.10);
-        }
-        .hero-kicker { margin: 0 0 .45rem; color: #A9D9D5; font-size: .72rem;
-            font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
-        .hero h1.hero-title { margin: 0; color: #fff !important; font-size: 1.8rem;
-            font-weight: 700;
-            letter-spacing: -.025em; }
-        .hero-copy { margin: .45rem 0 0; color: #D4E2EB; font-size: .96rem; }
-        [data-testid="stMetric"] {
-            min-height: 116px; padding: 1rem 1.15rem; background: var(--surface);
-            border: 1px solid var(--line); border-radius: 14px;
-            box-shadow: 0 3px 12px rgba(23,43,77,.045);
-        }
-        [data-testid="stMetricLabel"] p { color: var(--muted); font-weight: 600; }
-        [data-testid="stMetricValue"] { color: var(--ink); font-weight: 700; }
-        [data-testid="stVerticalBlockBorderWrapper"] {
-            background: var(--surface); border: 1px solid var(--line);
-            border-radius: 16px; box-shadow: 0 3px 12px rgba(23,43,77,.04);
-        }
-        h2, h3 { color: var(--ink); }
-        [data-testid="stCaptionContainer"] { color: var(--muted); }
-        [data-baseweb="select"] > div { border-radius: 9px; border-color: #D5DEE7; }
-        div.stButton > button { border-radius: 9px; border-color: #D5DEE7;
-            color: var(--ink); font-weight: 600; }
-        div.stButton > button:hover { border-color: var(--teal); color: var(--teal); }
-        @media (max-width: 700px) {
-            .block-container { padding: 1rem 1rem 2rem; }
-            .hero { padding: 1.25rem; }
-            .hero-title { font-size: 1.45rem; }
-        }
+        .block-container { max-width:100% !important; padding:.45rem 1.25rem .35rem !important; }
+        [data-testid="stVerticalBlock"] { gap:.35rem !important; }
+        [data-testid="stVerticalBlockBorderWrapper"] { background:#FFFFFF; border:1px solid #DCE5E0; border-radius:10px; padding:.65rem .85rem !important; box-shadow:0 2px 8px rgba(40,84,63,.06); }
+        [data-testid="stMetric"] {height:auto; min-height:46px; box-sizing:border-box; padding:5px 8px; background:linear-gradient(0deg,#F0F5F2 0%,#FFFFFF 42%); border:1px solid #DCE5E0; border-radius:9px; box-shadow:inset 0 -2px 0 #8CB8A0,0 2px 8px rgba(40,84,63,.06); transition:box-shadow .18s ease, transform .18s ease}
+        [data-testid="stMetric"]:hover {box-shadow:inset 0 -2px 0 #3A6F56,0 4px 12px rgba(40,84,63,.12); transform:translateY(-1px)}
+        [data-testid="stMetricLabel"] p {font-size:10px; line-height:12px; white-space:nowrap; color:#64746C}
+        [data-testid="stMetricValue"] {font-size:16px; line-height:1.2; color:#28543F; font-weight:700; overflow:visible}
+        [data-testid="stElementToolbar"] {display:none}
+        [data-testid="stCaptionContainer"] {color:#64746C}
+        .top-banner {height:60px; margin-bottom:20px; box-sizing:border-box; display:flex; align-items:center; padding:12px 20px; border-radius:8px; color:#FFFFFF; font-weight:700; font-size:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:linear-gradient(110deg,#3A6F56,#28543F)}
+        .card-title {font-size:14px; font-weight:700; color:#1E3F2F; margin:0 0 2px}
+        .status-card-title {font-size:12.5px; letter-spacing:-.35px; white-space:nowrap}
+        [data-testid="stCheckbox"] label {white-space:nowrap; font-size:12px}
+        [data-testid="stVerticalBlockBorderWrapper"]:has(.middle-card-marker) {height:225px !important; min-height:225px !important; max-height:225px !important; box-sizing:border-box; overflow:hidden}
+        .middle-card-heading {height:38px; min-height:38px; max-height:38px; margin-bottom:6px; box-sizing:border-box; display:flex; flex-direction:column; justify-content:flex-start}
+        .middle-card-heading.with-controls {height:38px; min-height:38px; max-height:38px}
+        .status-card-heading {font-size:13px; line-height:1.2; white-space:nowrap; color:#1E3F2F; font-weight:700}
+        [data-testid="stVerticalBlockBorderWrapper"]:has(.status-card-heading) [data-testid="stHorizontalBlock"]:has(.status-card-heading) {height:38px; min-height:38px; max-height:38px; margin-bottom:6px; align-items:flex-start !important}
+        [data-testid="stVerticalBlockBorderWrapper"]:has(.status-card-heading) [data-baseweb="select"],
+        [data-testid="stVerticalBlockBorderWrapper"]:has(.status-card-heading) [data-baseweb="select"] > div {min-height:24px !important; height:24px !important; padding:0 4px !important; font-size:11px !important}
+        [data-testid="stVerticalBlockBorderWrapper"]:has(.status-card-heading) [data-baseweb="select"] > div {padding-top:0 !important; padding-bottom:0 !important}
+        [data-testid="stVerticalBlockBorderWrapper"]:has(.status-card-heading) [data-testid="stCheckbox"] label p {font-size:10.5px !important; white-space:nowrap !important}
+        [data-testid="stVerticalBlockBorderWrapper"]:has(.status-card-heading) [data-testid="stCheckbox"] span[role="checkbox"] {width:13px !important; height:13px !important}
+        .middle-card-heading .card-title {font-size:13px; line-height:1.2}
+        .middle-card-heading .card-subtitle {font-size:11px; line-height:1.2; color:#64746C}
+        .trend-title-line {display:flex; align-items:baseline; gap:12px; white-space:nowrap}
+        .small-table {font-size:11px; white-space:nowrap; width:100%; border-collapse:collapse}
+        .small-table td,.small-table th {padding:3px 5px; text-align:left; white-space:nowrap; color:#2D3B34}
+        .small-table th {background:#EFF4F1; color:#1E3F2F}
+        [data-baseweb="select"] > div {background:#FFFFFF; border-color:#CBD6D0 !important}
+        [data-baseweb="select"] > div:focus-within {border-color:#28543F !important; box-shadow:0 0 0 1px #28543F !important}
+        input[type="checkbox"] {accent-color:#28543F}
+        [data-testid="stCheckbox"] [role="checkbox"][aria-checked="true"] {background:#3A6F56 !important; border-color:#3A6F56 !important}
+        div.stButton > button {background:#3A6F56; border:1px solid #3A6F56; color:#FFFFFF}
+        div.stButton > button:hover {background:#28543F; border-color:#28543F; color:#FFFFFF}
+        div.stButton > button:focus {box-shadow:0 0 0 2px #EBF2EE, 0 0 0 4px #28543F}
+        h3 {font-size:14px !important; margin:0 !important}
+        [data-testid="stPlotlyChart"], [data-testid="stVegaLiteChart"] {padding:0 !important}
         </style>
         """,
         unsafe_allow_html=True,
     )
-    st.markdown(
-        """
-        <section class="hero">
-            <p class="hero-kicker">WeighToGo | Executive overview</p>
-            <h1 class="hero-title">Nutrition &amp; Child Health Overview</h1>
-            <p class="hero-copy">Assessment, supplementation, and child demographics at a glance.</p>
-        </section>
-        """,
-        unsafe_allow_html=True,
-    )
-
     indicator_options = ["WFA", "HFA", "WFL/H"]
     if st.session_state.get("status_chart_indicator") not in indicator_options:
         st.session_state["status_chart_indicator"] = indicator_options[0]
@@ -419,6 +398,10 @@ def main() -> None:
     if "include_normal_status" not in st.session_state:
         st.session_state["include_normal_status"] = False
     include_normal = st.session_state["include_normal_status"]
+    st.markdown(
+        '<div class="top-banner">WEIGHTTOGO - Nutrition &amp; Child Health Overview</div>',
+        unsafe_allow_html=True,
+    )
 
     try:
         connection = create_psycopg_connection()
@@ -443,19 +426,14 @@ def main() -> None:
                 ORDER BY value
                 """,
             )
-            filter_columns = st.columns([1, 1.2, 1.8], gap="medium")
-            year = filter_columns[0].selectbox("Calendar year", years)
-            period = filter_columns[1].selectbox(
-                "Period",
-                [
-                    "Jan - Mar / Q1", "Apr", "May", "Jun", "Jul", "Aug",
-                    "Sep", "Oct", "Nov", "Dec",
-                ],
-            )
-            selected_barangay = filter_columns[2].selectbox(
-                "Barangay",
-                ["All barangays"] + barangays,
-            )
+            row = st.columns([3.4, 2.6], gap="small", vertical_alignment="center")
+            filters = row[1].columns([0.75, 1.15, 1.15, 0.95], gap="small")
+            year = filters[0].selectbox("Calendar year", years, label_visibility="collapsed")
+            period = filters[1].selectbox("Period", ["Jan - Mar / Q1", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], label_visibility="collapsed")
+            selected_barangay = filters[2].selectbox("Barangay", ["All barangays"] + barangays, label_visibility="collapsed")
+            with filters[3]:
+                if st.button("Refresh data", use_container_width=True):
+                    st.rerun()
             barangay_filter = (
                 None
                 if selected_barangay == "All barangays"
@@ -513,15 +491,16 @@ def main() -> None:
         "WFL": "WFL/H - Weight-for-length/height",
     }
     status_colors = {
-        "Underweight": "#D08A17",
-        "Severely Underweight": "#B42318",
-        "Overweight": "#7A55A3",
-        "Obese": "#B5475B",
-        "Stunted": "#4776C5",
-        "Severely Stunted": "#204A87",
-        "Wasted": "#148A8A",
-        "Severely Wasted": "#0E5B5B",
-        "Unclassified": "#667085",
+        "Underweight": "#D9822B",
+        "Severely Underweight": "#C62828",
+        "Overweight": "#7E57C2",
+        "Obese": "#C62828",
+        "Stunted": "#3A6F56",
+        "Severely Stunted": "#C62828",
+        "Wasted": "#D9822B",
+        "Severely Wasted": "#C62828",
+        "Unclassified": "#64746C",
+        "Normal": "#28543F",
     }
     case_counts = {row["indicator"]: int(row["total_cases"]) for row in case_rows}
     indicator_data = [
@@ -537,216 +516,74 @@ def main() -> None:
     )
     gender_data, age_data = build_demographic_breakdowns(population_summary)
 
-    st.markdown(f"### {period} {year}")
-    st.caption(
-        "January, February, and March are combined in Q1. Indicator cases may overlap; "
-        "a child may contribute a case to more than one indicator. "
-        f"Barangay: {selected_barangay}."
-    )
-    metrics = st.columns(5, gap="medium")
-    metrics[0].metric(
-        "Children Assessed",
-        f"{population_summary['assessed_children']:,}",
-    )
-    for index, row in enumerate(indicator_data, start=1):
-        metrics[index].metric(row["Indicator"], f"{row['Cases']:,}")
-    metrics[4].metric("Supplement Doses Given", f"{supplement_dose_count:,}")
+    with row[0]:
+        metrics = st.columns(5, gap="small")
+        metrics[0].metric("Children Assessed", f"{population_summary['assessed_children']:,}")
+        for index, metric_row in enumerate(indicator_data, start=1):
+            metrics[index].metric(metric_row["Indicator"].split(" - ")[0], f"{metric_row['Cases']:,}")
+        metrics[4].metric("Supplement Doses", f"{supplement_dose_count:,}")
 
-    if st.button("Refresh data"):
-        st.rerun()
-    st.caption(f"Updated {datetime.now().astimezone().strftime('%b %d, %Y at %I:%M %p')}")
+    upper = st.columns(3, gap="small")
+    demographic_charts = [("Gender distribution", gender_data, ["#28543F","#5E9478","#D9822B"]), ("Age bracket distribution", age_data, ["#28543F","#3A6F56","#5E9478","#8CB8A0","#D9822B","#C62828"])]
+    for column, (title, data, colors) in zip(upper[:2], demographic_charts):
+        with column, st.container(border=True):
+            st.markdown('<span class="middle-card-marker"></span>', unsafe_allow_html=True)
+            subtitle = (f"Breakdown of {population_summary['assessed_children']:,} assessed children" if title == "Gender distribution" else "Breakdown by age group (0–59 months)")
+            st.markdown(f'<div class="middle-card-heading"><div class="card-title">{title}</div><div class="card-subtitle">{subtitle}</div></div>', unsafe_allow_html=True)
+            detail = st.columns([0.85, 1.35], gap="small")
+            if data and population_summary["assessed_children"]:
+                order = [row["Category"] for row in data]
+                chart = alt.Chart(pd.DataFrame(data)).mark_arc(innerRadius=30, outerRadius=61).encode(
+                    theta=alt.Theta("Children:Q", stack=True),
+                    color=alt.Color("Category:N", scale=alt.Scale(domain=order, range=colors[:len(order)]), legend=None),
+                    tooltip=["Category:N", "Children:Q", "Share:N"],
+                ).properties(height=145, width=145, padding={"left":4,"right":4,"top":4,"bottom":4}, background="#FFFFFF").configure_view(stroke=None)
+                detail[0].altair_chart(chart, use_container_width=True, theme=None)
+            with detail[1]:
+                html = '<table class="small-table"><tr><th>Category</th><th>Children</th><th>Share</th></tr>'
+                html += "".join(f"<tr><td>{escape(row['Category'])}</td><td>{row['Children']:,}</td><td>{row['Share']}</td></tr>" for row in data) + "</table>"
+                st.markdown(html, unsafe_allow_html=True)
+    with upper[2], st.container(border=True):
+        st.markdown('<span class="middle-card-marker"></span>', unsafe_allow_html=True)
+        head = st.columns([1.35, 0.72, 1.18], gap="small", vertical_alignment="top")
+        head[0].markdown('<div class="status-card-heading">Cases by nutritional status</div>', unsafe_allow_html=True)
+        with head[1]:
+            selected_indicator = st.selectbox("Status chart indicator", indicator_options, key="status_chart_indicator", label_visibility="collapsed")
+        with head[2]:
+            include_normal = st.checkbox("Include Normal", key="include_normal_status")
+        indicator_code = {"WFA":"WFA","HFA":"HFA","WFL/H":"WFL"}[selected_indicator]
+        connection = create_psycopg_connection()
+        try:
+            status_rows = fetch_nutritional_status_counts(
+                connection, year, period, indicator_code, barangay_filter
+            )
+        finally:
+            connection.close()
+        status_data, status_total = build_nutritional_status_breakdown(status_rows, include_normal)
+        detail = st.columns([0.85, 1.35], gap="small")
+        if status_data:
+            order = [r["Status"] for r in status_data]
+            chart = alt.Chart(pd.DataFrame(status_data)).mark_arc(innerRadius=30, outerRadius=61).encode(
+                theta=alt.Theta("Cases:Q", stack=True), color=alt.Color("Status:N", scale=alt.Scale(domain=order, range=[status_colors.get(s,"#64746C") for s in order]), legend=None),
+                tooltip=["Status:N", "Cases:Q", "Share:N"],
+            ).properties(height=145, width=145, padding={"left":4,"right":4,"top":4,"bottom":4}, background="#FFFFFF").configure_view(stroke=None)
+            detail[0].altair_chart(chart, use_container_width=True, theme=None)
+            html = '<table class="small-table"><tr><th>Status</th><th>Cases</th><th>Share</th></tr>' + "".join(f"<tr><td>{escape(r['Status'])}</td><td>{r['Cases']:,}</td><td>{r['Share']}</td></tr>" for r in status_data) + "</table>"
+            detail[1].markdown(html, unsafe_allow_html=True)
+        else:
+            detail[1].caption("No cases for this selection.")
 
     with st.container(border=True):
-        st.subheader("Assessed children by gender and age")
-        st.caption(
-            "Each child is counted once using their most recent assessment "
-            "within the selected period."
-        )
-        st.caption(
-            f"Breakdown of {population_summary['assessed_children']:,} assessed children."
-        )
-        demographic_columns = st.columns(2, gap="large")
-        demographic_charts = (
-            (
-                "Gender distribution",
-                gender_data,
-                ["#148A8A", "#4776C5", "#98A2B3"],
-            ),
-            (
-                "Age bracket distribution",
-                age_data,
-                [
-                    "#204A87",
-                    "#4776C5",
-                    "#148A8A",
-                    "#64A89A",
-                    "#D08A17",
-                    "#B5475B",
-                ],
-            ),
-        )
-        for column, (title, data, colors) in zip(
-            demographic_columns,
-            demographic_charts,
-        ):
-            with column:
-                st.markdown(f"#### {title}")
-                detail_columns = st.columns([1.1, 1.3], gap="medium")
-                if data and population_summary["assessed_children"]:
-                    with detail_columns[0]:
-                        chart_data = pd.DataFrame(data)
-                        category_order = [row["Category"] for row in data]
-                        chart = (
-                            alt.Chart(chart_data)
-                            .mark_arc(
-                                innerRadius=72,
-                                outerRadius=128,
-                                cornerRadius=3,
-                            )
-                            .encode(
-                                theta=alt.Theta("Children:Q", stack=True),
-                                color=alt.Color(
-                                    "Category:N",
-                                    sort=category_order,
-                                    scale=alt.Scale(
-                                        domain=category_order,
-                                        range=colors[: len(category_order)],
-                                    ),
-                                    legend=None,
-                                ),
-                                tooltip=[
-                                    alt.Tooltip("Category:N", title="Group"),
-                                    alt.Tooltip(
-                                        "Children:Q",
-                                        format=",",
-                                        title="Children",
-                                    ),
-                                    alt.Tooltip("Share:N", title="Share"),
-                                ],
-                            )
-                            .properties(height=320, background="#FFFFFF")
-                            .configure_view(stroke=None)
-                        )
-                        st.altair_chart(chart, width="stretch", theme=None)
-                else:
-                    with detail_columns[0]:
-                        st.info("No assessed children for this filter selection.")
-
-                with detail_columns[1]:
-                    legend_header = st.columns([3, 1, 1], gap="small")
-                    legend_header[0].markdown("**Category**")
-                    legend_header[1].markdown("**Children**")
-                    legend_header[2].markdown("**Share**")
-                    st.divider()
-                    for row, color in zip(data, colors):
-                        legend_columns = st.columns([3, 1, 1], gap="small")
-                        legend_columns[0].markdown(
-                            f'<span style="display:inline-block;width:10px;'
-                            f'height:10px;border-radius:50%;margin-right:8px;'
-                            f'background-color:{color};"></span>'
-                            f'{escape(row["Category"])}',
-                            unsafe_allow_html=True,
-                        )
-                        legend_columns[1].markdown(
-                            f"**{row['Children']:,}**"
-                        )
-                        legend_columns[2].markdown(f"**{row['Share']}**")
-
-    with st.container(border=True):
-        st.subheader("Cases by nutritional status")
-        status_columns = st.columns([1.15, 1.6], gap="large")
-        with status_columns[1]:
-            status_controls = st.columns([1.5, 1], gap="medium")
-            selected_indicator = status_controls[0].selectbox(
-                "Status chart indicator",
-                indicator_options,
-                key="status_chart_indicator",
-            )
-            include_normal = status_controls[1].checkbox(
-                "Include Normal",
-                key="include_normal_status",
-                help="Include normal cases in the chart total and percentages.",
-            )
-            st.caption(
-                f"{status_total:,} {selected_indicator} cases for "
-                f"{selected_barangay} during {period} {year}."
-            )
-            if status_data:
-                legend_header = st.columns([3, 1, 1], gap="medium")
-                legend_header[0].markdown("**Nutritional status**")
-                legend_header[1].markdown("**Cases**")
-                legend_header[2].markdown("**Share**")
-                st.divider()
-                for row in status_data:
-                    legend_columns = st.columns([3, 1, 1], gap="medium")
-                    color = status_colors.get(row["Status"], "#667085")
-                    legend_columns[0].markdown(
-                        f'<span style="display:inline-block;width:10px;'
-                        f'height:10px;border-radius:50%;margin-right:9px;'
-                        f'background-color:{color};"></span>'
-                        f'{escape(row["Status"])}',
-                        unsafe_allow_html=True,
-                    )
-                    legend_columns[1].markdown(f"**{row['Cases']:,}**")
-                    legend_columns[2].markdown(f"**{row['Share']}**")
-            else:
-                st.info(
-                    "No nutritional-status cases were recorded for this "
-                    "indicator and filter selection."
-                )
-        with status_columns[0]:
-            if status_data:
-                data = pd.DataFrame(status_data)
-                status_order = [row["Status"] for row in status_data]
-                status_chart = (
-                    alt.Chart(data)
-                    .mark_arc(innerRadius=88, outerRadius=145, cornerRadius=3)
-                    .encode(
-                        theta=alt.Theta("Cases:Q", stack=True),
-                        color=alt.Color(
-                            "Status:N",
-                            sort=status_order,
-                            scale=alt.Scale(
-                                domain=status_order,
-                                range=[
-                                    status_colors.get(status, "#667085")
-                                    for status in status_order
-                                ],
-                            ),
-                            legend=None,
-                        ),
-                        tooltip=[
-                            alt.Tooltip(
-                                "Status:N",
-                                title="Nutritional status",
-                            ),
-                            alt.Tooltip(
-                                "Cases:Q",
-                                format=",",
-                                title="Cases",
-                            ),
-                            alt.Tooltip("Share:N", title="Share"),
-                        ],
-                    )
-                    .properties(height=370, background="#FFFFFF")
-                    .configure_view(stroke=None)
-                )
-                st.altair_chart(status_chart, width="stretch", theme=None)
-            else:
-                st.info("No cases to chart for this filter selection.")
-
-    with st.container(border=True):
-        st.subheader("Year-round nutritional issue trends")
-        st.caption(
-            f"Issue-status cases for {year} in {selected_barangay}. "
-            "January through March are combined as Jan - Mar; the selected "
-            "period filter does not truncate these annual trends."
+        st.markdown(
+            f'<div class="trend-title-line"><span class="card-title">Year-round nutritional issue trends</span>'
+            f'<span style="font-size:12px;color:#64746C">Issue-status cases for {year} in {escape(selected_barangay)}; Jan-Mar combined. Selected period does not truncate annual trends.</span></div>',
+            unsafe_allow_html=True,
         )
         trend_period_order = ["Jan - Mar"] + [
             datetime(year=int(year), month=month, day=1).strftime("%b")
             for month in range(4, 13)
         ]
-        trend_columns = st.columns(3, gap="large")
+        trend_columns = st.columns(3, gap="small")
         for column, (indicator, indicator_label) in zip(
             trend_columns,
             (("WFA", "WFA"), ("HFA", "HFA"), ("WFL", "WFL/H")),
@@ -788,7 +625,7 @@ def main() -> None:
                             scale=alt.Scale(
                                 domain=status_order,
                                 range=[
-                                    status_colors.get(status, "#667085")
+                                    status_colors.get(status, "#64746C")
                                     for status in status_order
                                 ],
                             ),
@@ -796,6 +633,7 @@ def main() -> None:
                                 title="Status",
                                 orient="bottom",
                                 columns=2,
+                                offset=4,
                                 labelLimit=130,
                             ),
                         ),
@@ -809,24 +647,24 @@ def main() -> None:
                             ),
                         ],
                     )
-                    .properties(height=320, background="#FFFFFF")
+                    .properties(height=195, padding={"left":28,"right":8,"top":6,"bottom":2}, background="#FFFFFF")
                     .configure_view(stroke=None)
                     .configure_axis(
-                        labelColor="#475467",
-                        titleColor="#172B4D",
-                        gridColor="#E9EEF3",
-                        domainColor="#D5DEE7",
+                        labelColor="#64746C",
+                        titleColor="#1E3F2F",
+                        gridColor="#E7EDE9",
+                        domainColor="#CBD6D0",
                         labelFontSize=10,
                         titleFontSize=11,
                     )
                     .configure_legend(
-                        labelColor="#475467",
-                        titleColor="#172B4D",
+                        labelColor="#64746C",
+                        titleColor="#1E3F2F",
                         labelFontSize=10,
                         titleFontSize=11,
                     )
                 )
-                st.altair_chart(line_chart, width="stretch", theme=None)
+                st.altair_chart(line_chart, use_container_width=True, theme=None)
 
 
 if __name__ == "__main__":

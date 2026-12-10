@@ -351,33 +351,52 @@ def main() -> None:
         [data-testid="stSidebar"], [data-testid="collapsedControl"] { display:none; }
         .block-container { max-width:100% !important; padding:.45rem 1.25rem .35rem !important; }
         [data-testid="stVerticalBlock"] { gap:.35rem !important; }
-        [data-testid="stVerticalBlockBorderWrapper"] { background:#FFFFFF; border:1px solid #DCE5E0; border-radius:10px; padding:.65rem .85rem !important; box-shadow:0 2px 8px rgba(40,84,63,.06); }
+        [data-testid="stVerticalBlockBorderWrapper"] { background:#FFFFFF; border:1px solid #DCE5E0; border-radius:9px; padding:.65rem .85rem !important; box-shadow:0 2px 8px rgba(40,84,63,.045); }
         [data-testid="stMetric"] {height:auto; min-height:46px; box-sizing:border-box; padding:5px 8px; background:linear-gradient(0deg,#F0F5F2 0%,#FFFFFF 42%); border:1px solid #DCE5E0; border-radius:9px; box-shadow:inset 0 -2px 0 #8CB8A0,0 2px 8px rgba(40,84,63,.06); transition:box-shadow .18s ease, transform .18s ease}
         [data-testid="stMetric"]:hover {box-shadow:inset 0 -2px 0 #3A6F56,0 4px 12px rgba(40,84,63,.12); transform:translateY(-1px)}
         [data-testid="stMetricLabel"] p {font-size:10px; line-height:12px; white-space:nowrap; color:#64746C}
         [data-testid="stMetricValue"] {font-size:16px; line-height:1.2; color:#28543F; font-weight:700; overflow:visible}
         [data-testid="stElementToolbar"] {display:none}
         [data-testid="stCaptionContainer"] {color:#64746C}
-        .top-banner {height:60px; margin-bottom:20px; box-sizing:border-box; display:flex; align-items:center; padding:12px 20px; border-radius:8px; color:#FFFFFF; font-weight:700; font-size:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:linear-gradient(110deg,#3A6F56,#28543F)}
+        .top-banner {height:60px; margin-bottom:20px; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; padding:4px 4px 10px; border-radius:0; color:#1E3F2F; background:transparent; border-bottom:1px solid #DCE5E0}
+        .banner-title {display:flex; flex-direction:column; gap:2px}
+        .banner-eyebrow {font-size:9px; letter-spacing:1.35px; font-weight:700; color:#64746C}
+        .banner-main {font-size:18px; font-weight:700; letter-spacing:-.25px; color:#1E3F2F}
+        .banner-pill {font-size:10px; font-weight:600; color:#28543F; padding:5px 10px; border:1px solid #DCE5E0; border-radius:20px; background:#EBF2EE}
         .card-title {font-size:14px; font-weight:700; color:#1E3F2F; margin:0 0 2px}
         .status-card-title {font-size:12.5px; letter-spacing:-.35px; white-space:nowrap}
         [data-testid="stCheckbox"] label {white-space:nowrap; font-size:12px}
-        [data-testid="stVerticalBlockBorderWrapper"]:has(.middle-card-marker) {height:225px !important; min-height:225px !important; max-height:225px !important; box-sizing:border-box; overflow:hidden}
+        [data-testid="stHorizontalBlock"]:has(.middle-card-marker) {align-items:stretch !important; margin-bottom:8px}
+        [data-testid="stHorizontalBlock"]:has(.middle-card-marker) > [data-testid="column"] {height:245px !important; min-height:245px !important; align-self:stretch !important; display:flex; flex-direction:column}
+        [data-testid="stHorizontalBlock"]:has(.middle-card-marker) > [data-testid="column"] > div {height:100%; flex:1; display:flex; flex-direction:column}
+        [data-testid="stHorizontalBlock"]:has(.middle-card-marker) > [data-testid="column"] [data-testid="stVerticalBlockBorderWrapper"] {height:245px !important; min-height:245px !important; max-height:245px !important; flex:1 0 245px; box-sizing:border-box; display:flex; flex-direction:column}
+        [data-testid="stHorizontalBlock"]:has(.middle-card-marker) > [data-testid="column"] [data-testid="stVerticalBlockBorderWrapper"] > [data-testid="stVerticalBlock"] {flex:1; min-height:0}
+        [data-testid="stVerticalBlockBorderWrapper"]:has(.middle-card-marker) {height:245px !important; min-height:245px !important; max-height:245px !important; flex:1 0 245px; box-sizing:border-box; overflow:hidden; display:flex; flex-direction:column}
+        .st-key-gender-distribution-card, .st-key-age-distribution-card, .st-key-status-distribution-card {height:245px !important; min-height:245px !important; max-height:245px !important; box-sizing:border-box; display:flex; flex-direction:column}
+        .st-key-gender-distribution-card [data-testid="stVerticalBlockBorderWrapper"],
+        .st-key-age-distribution-card [data-testid="stVerticalBlockBorderWrapper"],
+        .st-key-status-distribution-card [data-testid="stVerticalBlockBorderWrapper"],
+        .st-key-gender-distribution-card[data-testid="stVerticalBlockBorderWrapper"],
+        .st-key-age-distribution-card[data-testid="stVerticalBlockBorderWrapper"],
+        .st-key-status-distribution-card[data-testid="stVerticalBlockBorderWrapper"] {height:245px !important; min-height:245px !important; max-height:245px !important; flex:1 0 245px; box-sizing:border-box}
+        [data-testid="stVerticalBlockBorderWrapper"]:has(.middle-card-marker) > [data-testid="stVerticalBlock"] {flex:1; align-items:stretch; justify-content:space-between}
         .middle-card-heading {height:38px; min-height:38px; max-height:38px; margin-bottom:6px; box-sizing:border-box; display:flex; flex-direction:column; justify-content:flex-start}
         .middle-card-heading.with-controls {height:38px; min-height:38px; max-height:38px}
         .status-card-heading {font-size:13px; line-height:1.2; white-space:nowrap; color:#1E3F2F; font-weight:700}
         [data-testid="stVerticalBlockBorderWrapper"]:has(.status-card-heading) [data-testid="stHorizontalBlock"]:has(.status-card-heading) {height:38px; min-height:38px; max-height:38px; margin-bottom:6px; align-items:flex-start !important}
         [data-testid="stVerticalBlockBorderWrapper"]:has(.status-card-heading) [data-baseweb="select"],
         [data-testid="stVerticalBlockBorderWrapper"]:has(.status-card-heading) [data-baseweb="select"] > div {min-height:24px !important; height:24px !important; padding:0 4px !important; font-size:11px !important}
+        [data-testid="stVerticalBlockBorderWrapper"]:has(.status-card-heading) [data-baseweb="select"] {min-width:54px !important}
         [data-testid="stVerticalBlockBorderWrapper"]:has(.status-card-heading) [data-baseweb="select"] > div {padding-top:0 !important; padding-bottom:0 !important}
         [data-testid="stVerticalBlockBorderWrapper"]:has(.status-card-heading) [data-testid="stCheckbox"] label p {font-size:10.5px !important; white-space:nowrap !important}
         [data-testid="stVerticalBlockBorderWrapper"]:has(.status-card-heading) [data-testid="stCheckbox"] span[role="checkbox"] {width:13px !important; height:13px !important}
         .middle-card-heading .card-title {font-size:13px; line-height:1.2}
         .middle-card-heading .card-subtitle {font-size:11px; line-height:1.2; color:#64746C}
-        .trend-title-line {display:flex; align-items:baseline; gap:12px; white-space:nowrap}
+        .trend-title-line {display:flex; flex-direction:column; align-items:flex-start; gap:2px; white-space:nowrap; margin-bottom:10px}
         .small-table {font-size:11px; white-space:nowrap; width:100%; border-collapse:collapse}
-        .small-table td,.small-table th {padding:3px 5px; text-align:left; white-space:nowrap; color:#2D3B34}
-        .small-table th {background:#EFF4F1; color:#1E3F2F}
+        .small-table td,.small-table th {padding:4px 5px; text-align:left; white-space:nowrap; color:#2D3B34; border:0; border-bottom:1px solid #E6ECE8}
+        .small-table th {background:#F3F7F5; color:#4A5D54; font-size:10.5px; font-weight:700; text-transform:uppercase}
+        .small-table td:nth-child(n+2), .small-table th:nth-child(n+2) {text-align:right; font-variant-numeric:tabular-nums}
         [data-baseweb="select"] > div {background:#FFFFFF; border-color:#CBD6D0 !important}
         [data-baseweb="select"] > div:focus-within {border-color:#28543F !important; box-shadow:0 0 0 1px #28543F !important}
         input[type="checkbox"] {accent-color:#28543F}
@@ -387,6 +406,9 @@ def main() -> None:
         div.stButton > button:focus {box-shadow:0 0 0 2px #EBF2EE, 0 0 0 4px #28543F}
         h3 {font-size:14px !important; margin:0 !important}
         [data-testid="stPlotlyChart"], [data-testid="stVegaLiteChart"] {padding:0 !important}
+        [data-testid="stVerticalBlockBorderWrapper"]:has(.trend-marker) [data-testid="stVegaLiteChart"] {border:1px solid #E6ECE8; border-radius:8px; padding:3px !important; overflow:hidden}
+        .trend-subtitle {font-size:12.5px; font-weight:700; color:#1E3F2F; margin:9px 0 16px; padding-top:3px; line-height:1.35}
+        [data-testid="stVerticalBlockBorderWrapper"]:has(.trend-marker) [data-testid="stVegaLiteChart"] {margin-top:10px}
         </style>
         """,
         unsafe_allow_html=True,
@@ -399,7 +421,7 @@ def main() -> None:
         st.session_state["include_normal_status"] = False
     include_normal = st.session_state["include_normal_status"]
     st.markdown(
-        '<div class="top-banner">WEIGHTTOGO - Nutrition &amp; Child Health Overview</div>',
+        '<div class="top-banner"><div class="banner-title"><span class="banner-eyebrow">WEIGHTTOGO • MUNICIPALITY OF BALAYAN</span><span class="banner-main">Nutrition &amp; Child Health Overview</span></div><span class="banner-pill">Live Summary</span></div>',
         unsafe_allow_html=True,
     )
 
@@ -526,11 +548,13 @@ def main() -> None:
     upper = st.columns(3, gap="small")
     demographic_charts = [("Gender distribution", gender_data, ["#28543F","#5E9478","#D9822B"]), ("Age bracket distribution", age_data, ["#28543F","#3A6F56","#5E9478","#8CB8A0","#D9822B","#C62828"])]
     for column, (title, data, colors) in zip(upper[:2], demographic_charts):
-        with column, st.container(border=True):
-            st.markdown('<span class="middle-card-marker"></span>', unsafe_allow_html=True)
+        card_key = "gender-distribution-card" if title == "Gender distribution" else "age-distribution-card"
+        with column, st.container(border=True, key=card_key):
+            marker_class = "gender-card-marker" if title == "Gender distribution" else "middle-card-marker"
+            st.markdown(f'<span class="middle-card-marker {marker_class}"></span>', unsafe_allow_html=True)
             subtitle = (f"Breakdown of {population_summary['assessed_children']:,} assessed children" if title == "Gender distribution" else "Breakdown by age group (0–59 months)")
             st.markdown(f'<div class="middle-card-heading"><div class="card-title">{title}</div><div class="card-subtitle">{subtitle}</div></div>', unsafe_allow_html=True)
-            detail = st.columns([0.85, 1.35], gap="small")
+            detail = st.columns([0.85, 1.35], gap="small", vertical_alignment="center")
             if data and population_summary["assessed_children"]:
                 order = [row["Category"] for row in data]
                 chart = alt.Chart(pd.DataFrame(data)).mark_arc(innerRadius=30, outerRadius=61).encode(
@@ -543,7 +567,7 @@ def main() -> None:
                 html = '<table class="small-table"><tr><th>Category</th><th>Children</th><th>Share</th></tr>'
                 html += "".join(f"<tr><td>{escape(row['Category'])}</td><td>{row['Children']:,}</td><td>{row['Share']}</td></tr>" for row in data) + "</table>"
                 st.markdown(html, unsafe_allow_html=True)
-    with upper[2], st.container(border=True):
+    with upper[2], st.container(border=True, key="status-distribution-card"):
         st.markdown('<span class="middle-card-marker"></span>', unsafe_allow_html=True)
         head = st.columns([1.35, 0.72, 1.18], gap="small", vertical_alignment="top")
         head[0].markdown('<div class="status-card-heading">Cases by nutritional status</div>', unsafe_allow_html=True)
@@ -560,7 +584,7 @@ def main() -> None:
         finally:
             connection.close()
         status_data, status_total = build_nutritional_status_breakdown(status_rows, include_normal)
-        detail = st.columns([0.85, 1.35], gap="small")
+        detail = st.columns([0.85, 1.35], gap="small", vertical_alignment="center")
         if status_data:
             order = [r["Status"] for r in status_data]
             chart = alt.Chart(pd.DataFrame(status_data)).mark_arc(innerRadius=30, outerRadius=61).encode(
@@ -574,6 +598,7 @@ def main() -> None:
             detail[1].caption("No cases for this selection.")
 
     with st.container(border=True):
+        st.markdown('<span class="trend-marker"></span>', unsafe_allow_html=True)
         st.markdown(
             f'<div class="trend-title-line"><span class="card-title">Year-round nutritional issue trends</span>'
             f'<span style="font-size:12px;color:#64746C">Issue-status cases for {year} in {escape(selected_barangay)}; Jan-Mar combined. Selected period does not truncate annual trends.</span></div>',
@@ -583,13 +608,18 @@ def main() -> None:
             datetime(year=int(year), month=month, day=1).strftime("%b")
             for month in range(4, 13)
         ]
-        trend_columns = st.columns(3, gap="small")
+        trend_columns = st.columns(3, gap="medium")
+        trend_titles = {
+            "WFA": "Weight-for-Age (WFA)",
+            "HFA": "Height-for-Age (HFA)",
+            "WFL": "Weight-for-Length/Height (WFL/H)",
+        }
         for column, (indicator, indicator_label) in zip(
             trend_columns,
             (("WFA", "WFA"), ("HFA", "HFA"), ("WFL", "WFL/H")),
         ):
             with column:
-                st.markdown(f"#### {indicator_label}")
+                st.markdown(f'<div class="trend-subtitle">{trend_titles[indicator]}</div>', unsafe_allow_html=True)
                 trend_data = build_indicator_issue_trend_data(
                     yearly_issue_rows,
                     indicator,

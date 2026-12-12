@@ -1,26 +1,80 @@
-# Local environment and secrets
+# ---------------------------------------------------------------------------
+# Secrets and local environment
+# ---------------------------------------------------------------------------
 .env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.pem
+*.key
 
+# ---------------------------------------------------------------------------
 # Virtual environments
+# ---------------------------------------------------------------------------
 .venv/
 venv/
 env/
-/*.csv
-# Python caches
+ENV/
+.python-version
+
+# ---------------------------------------------------------------------------
+# Python caches and build artifacts
+# ---------------------------------------------------------------------------
 __pycache__/
 *.py[cod]
+*$py.class
+*.so
 .pytest_cache/
-.coverage
-htmlcov/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.ipynb_checkpoints/
+build/
+dist/
+*.egg-info/
+.eggs/
 
-# Pipeline output
-logs/
+# ---------------------------------------------------------------------------
+# Test / coverage reports
+# ---------------------------------------------------------------------------
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.pytest_cache/
+
+# ---------------------------------------------------------------------------
+# Pipeline data and generated outputs
+# ---------------------------------------------------------------------------
 data/
+logs/
+outputs/
+*.csv
 *.db
 *.sqlite3
+*.duckdb
+*.parquet
+*.log
 
-# Editor/OS files
+# Keep hand-written demo fixtures under version control
+!demo/fixtures/*.csv
+
+# ---------------------------------------------------------------------------
+# Generated documentation
+# ---------------------------------------------------------------------------
+docs/github-issues.md
+
+# ---------------------------------------------------------------------------
+# Editor / OS junk
+# ---------------------------------------------------------------------------
 .idea/
 .vscode/
 .DS_Store
 Thumbs.db
+desktop.ini
+*.tmp
+*.temp
+*.bak
+*.swp
+*~

@@ -19,6 +19,7 @@ BUSINESS_FILES = (
 )
 AUDIT_FILES = ("profiles", "quarantine_records")
 ALL_HANDOFF_FILES = BUSINESS_FILES + AUDIT_FILES + ("validations", "run_summary")
+CODE_VERSION = os.getenv("WEIGHTOGO_CODE_VERSION", "git-unversioned")
 
 
 @dataclass
@@ -262,6 +263,8 @@ class TargetLoader:
         cursor = None
         try:
             cursor = connection.cursor()
+            self._pre_load_database_checks(cursor, result)
+            self._insert_load_run_start(cursor, result, load, handoff_location)
             self._insert_or_update_run(cursor, result)
 
             if result.status == "APPROVED":
@@ -280,9 +283,11 @@ class TargetLoader:
                     "Critical post-load check failed: " + ", ".join(failed)
                 )
 
-            connection.commit()
             load.status = "COMMITTED" if result.status == "APPROVED" else "AUDIT_ONLY"
             load.records_inserted = self._get_insert_counts(cursor, result)
+            load.load_end_ts = _utc_now()
+            self._mark_load_run_completed(cursor, load)
+            connection.commit()
         except Exception as error:
             try:
                 connection.rollback()
@@ -291,6 +296,13 @@ class TargetLoader:
             load.status = "ROLLED_BACK"
             load.error_code = getattr(error, "pgcode", None) or error.__class__.__name__
             load.error_summary = str(error)
+            load.load_end_ts = _utc_now()
+            try:
+                with connection.cursor() as recovery_cursor:
+                    self._record_load_failure(recovery_cursor, load)
+                    connection.commit()
+            except Exception:
+                pass
         finally:
             load.load_end_ts = _utc_now()
             if cursor is not None:
@@ -387,6 +399,173 @@ class TargetLoader:
             if row["run_id"] != result.run_id or row["batch_id"] != result.batch_id:
                 raise LoadValidationError("Audit run/batch identity mismatch")
 
+    def _pre_load_database_checks(
+        self,
+        cursor: Any,
+        result: TransformationResult,
+    ) -> None:
+        """Verify the deployed contract, storage availability, and retry state."""
+        cursor.execute(
+            """
+            SELECT COUNT(*)
+            FROM information_schema.tables
+            WHERE table_schema = 'etl'
+              AND table_name = ANY(%s)
+            """,
+            (
+                [
+                    "transformation_runs",
+                    "dim_child",
+                    "fact_assessment",
+                    "fact_supplement",
+                    "fact_health_trends",
+                    "transformation_profiles",
+                    "transformation_quarantine",
+                    "load_runs",
+                ],
+            ),
+        )
+        deployed_table_count = cursor.fetchone()[0]
+        if deployed_table_count != 8:
+            raise LoadValidationError(
+                "Target schema contract is incomplete; apply transformation_schema.sql"
+            )
+
+        cursor.execute("SELECT pg_database_size(current_database())")
+        database_size = cursor.fetchone()[0]
+        if database_size is None or int(database_size) <= 0:
+            raise LoadValidationError("Target storage availability check failed")
+
+        cursor.execute(
+            """
+            SELECT COUNT(*)
+            FROM etl.load_runs
+            WHERE batch_id = %s AND status = 'COMMITTED'
+            """,
+            (result.batch_id,),
+        )
+        prior_commit_count = cursor.fetchone()[0]
+        if prior_commit_count > 0:
+            # Window replacement makes a prior commit safe to replay.
+            return
+
+    def _insert_load_run_start(
+        self,
+        cursor: Any,
+        result: TransformationResult,
+        load: LoadResult,
+        handoff_location: Optional[str],
+    ) -> None:
+        cursor.execute(
+            """
+            INSERT INTO etl.load_runs (
+                load_run_id, run_id, batch_id, parent_extraction_run_id,
+                batch_start, batch_end_exclusive, status, records_received,
+                records_inserted, records_rejected, validation_results,
+                error_code, error_summary, handoff_location, code_version,
+                load_start_ts, load_end_ts
+            ) VALUES (
+                %s, %s, %s, %s, %s, %s, 'STARTED',
+                %s::jsonb, '{}'::jsonb, %s::jsonb, '{}'::jsonb,
+                NULL, NULL, %s, %s, %s, NULL
+            )
+            ON CONFLICT (load_run_id) DO UPDATE SET
+                status = 'STARTED',
+                records_received = EXCLUDED.records_received,
+                records_rejected = EXCLUDED.records_rejected,
+                handoff_location = EXCLUDED.handoff_location,
+                code_version = EXCLUDED.code_version,
+                load_start_ts = EXCLUDED.load_start_ts,
+                load_end_ts = NULL
+            """,
+            (
+                load.load_run_id,
+                result.run_id,
+                result.batch_id,
+                result.parent_extraction_run_id,
+                result.batch_start,
+                result.batch_end,
+                _json_value(load.records_received),
+                _json_value(load.records_rejected),
+                handoff_location,
+                os.getenv("WEIGHTOGO_CODE_VERSION", CODE_VERSION),
+                load.load_start_ts,
+            ),
+        )
+
+    def _mark_load_run_completed(
+        self,
+        cursor: Any,
+        load: LoadResult,
+    ) -> None:
+        cursor.execute(
+            """
+            UPDATE etl.load_runs
+            SET status = %s,
+                records_inserted = %s::jsonb,
+                records_rejected = %s::jsonb,
+                validation_results = %s::jsonb,
+                error_code = %s,
+                error_summary = %s,
+                load_end_ts = %s
+            WHERE load_run_id = %s
+            """,
+            (
+                load.status,
+                _json_value(load.records_inserted),
+                _json_value(load.records_rejected),
+                _json_value(load.validation_results),
+                load.error_code,
+                load.error_summary,
+                load.load_end_ts,
+                load.load_run_id,
+            ),
+        )
+
+    def _record_load_failure(
+        self,
+        cursor: Any,
+        load: LoadResult,
+    ) -> None:
+        cursor.execute(
+            """
+            INSERT INTO etl.load_runs (
+                load_run_id, run_id, batch_id, status,
+                records_received, records_inserted, records_rejected,
+                validation_results, error_code, error_summary,
+                handoff_location, code_version, load_start_ts, load_end_ts
+            ) VALUES (
+                %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb,
+                %s::jsonb, %s, %s, %s, %s, %s, %s
+            )
+            ON CONFLICT (load_run_id) DO UPDATE SET
+                status = EXCLUDED.status,
+                records_received = EXCLUDED.records_received,
+                records_inserted = EXCLUDED.records_inserted,
+                records_rejected = EXCLUDED.records_rejected,
+                validation_results = EXCLUDED.validation_results,
+                error_code = EXCLUDED.error_code,
+                error_summary = EXCLUDED.error_summary,
+                load_end_ts = EXCLUDED.load_end_ts
+            """,
+            (
+                load.load_run_id,
+                load.run_id,
+                load.batch_id,
+                load.status,
+                _json_value(load.records_received),
+                _json_value(load.records_inserted),
+                _json_value(load.records_rejected),
+                _json_value(load.validation_results),
+                load.error_code,
+                load.error_summary,
+                load.handoff_location,
+                os.getenv("WEIGHTOGO_CODE_VERSION", CODE_VERSION),
+                load.load_start_ts,
+                load.load_end_ts,
+            ),
+        )
+
     def _insert_or_update_run(self, cursor: Any, result: TransformationResult) -> None:
         cursor.execute(
             """
@@ -453,11 +632,36 @@ class TargetLoader:
         )
 
     def _replace_operational_batch(self, cursor: Any, result: TransformationResult) -> None:
-        batch_id = result.batch_id
-        cursor.execute("DELETE FROM etl.fact_assessment WHERE batch_id = %s", (batch_id,))
-        cursor.execute("DELETE FROM etl.fact_supplement WHERE batch_id = %s", (batch_id,))
-        cursor.execute("DELETE FROM etl.fact_health_trends WHERE batch_id = %s", (batch_id,))
-        cursor.execute("DELETE FROM etl.dim_child WHERE batch_id = %s", (batch_id,))
+        cursor.execute(
+            """
+            SELECT DISTINCT batch_id
+            FROM etl.transformation_runs
+            WHERE batch_start = %s AND batch_end_exclusive = %s
+            """,
+            (result.batch_start, result.batch_end),
+        )
+        window_batch_ids = {
+            uuid.UUID(str(row[0])) for row in cursor.fetchall()
+        }
+        window_batch_ids.add(uuid.UUID(str(result.batch_id)))
+        window_batch_ids = sorted(window_batch_ids)
+
+        cursor.execute(
+            "DELETE FROM etl.fact_assessment WHERE batch_id = ANY(%s)",
+            (window_batch_ids,),
+        )
+        cursor.execute(
+            "DELETE FROM etl.fact_supplement WHERE batch_id = ANY(%s)",
+            (window_batch_ids,),
+        )
+        cursor.execute(
+            "DELETE FROM etl.fact_health_trends WHERE batch_id = ANY(%s)",
+            (window_batch_ids,),
+        )
+        cursor.execute(
+            "DELETE FROM etl.dim_child WHERE batch_id = ANY(%s)",
+            (window_batch_ids,),
+        )
 
         if result.dim_child:
             cursor.executemany(
@@ -632,6 +836,62 @@ class TargetLoader:
             (result.batch_id,),
         )
         checks["assessment_referential_integrity"] = cursor.fetchone()[0] == 0
+
+        cursor.execute(
+            "SELECT COUNT(*) FROM etl.fact_supplement fs "
+            "LEFT JOIN etl.dim_child dc "
+            "ON dc.batch_id = fs.batch_id AND dc.child_key = fs.child_key "
+            "WHERE fs.batch_id = %s AND dc.child_key IS NULL",
+            (result.batch_id,),
+        )
+        checks["supplement_referential_integrity"] = cursor.fetchone()[0] == 0
+
+        cursor.execute(
+            "SELECT COUNT(*) FROM etl.fact_supplement "
+            "WHERE batch_id = %s",
+            (result.batch_id,),
+        )
+        checks["supplement_count_reconciliation"] = (
+            cursor.fetchone()[0] == len(result.fact_supplement)
+        )
+
+        cursor.execute(
+            "SELECT COUNT(*) FROM etl.dim_child "
+            "WHERE batch_id = %s AND run_id = %s",
+            (result.batch_id, result.run_id),
+        )
+        checks["dimension_batch_identity"] = cursor.fetchone()[0] == len(result.dim_child)
+
+        for check_name, duplicate_sql in (
+            (
+                "key_uniqueness_dim_child",
+                "SELECT COUNT(*) FROM "
+                "(SELECT child_key FROM etl.dim_child WHERE batch_id = %s "
+                "GROUP BY child_key HAVING COUNT(*) > 1) duplicates",
+            ),
+            (
+                "key_uniqueness_fact_assessment",
+                "SELECT COUNT(*) FROM "
+                "(SELECT assessment_id FROM etl.fact_assessment WHERE batch_id = %s "
+                "GROUP BY assessment_id HAVING COUNT(*) > 1) duplicates",
+            ),
+            (
+                "key_uniqueness_fact_supplement",
+                "SELECT COUNT(*) FROM "
+                "(SELECT supplement_id FROM etl.fact_supplement WHERE batch_id = %s "
+                "GROUP BY supplement_id HAVING COUNT(*) > 1) duplicates",
+            ),
+            (
+                "key_uniqueness_fact_health_trends",
+                "SELECT COUNT(*) FROM "
+                "(SELECT barangay_name, assessment_month, indicator, nutritional_status "
+                "FROM etl.fact_health_trends WHERE batch_id = %s "
+                "GROUP BY barangay_name, assessment_month, indicator, nutritional_status "
+                "HAVING COUNT(*) > 1) duplicates",
+            ),
+        ):
+            cursor.execute(duplicate_sql, (result.batch_id,))
+            checks[check_name] = cursor.fetchone()[0] == 0
         return checks
 
     def _get_insert_counts(

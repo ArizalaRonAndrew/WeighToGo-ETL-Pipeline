@@ -131,3 +131,34 @@ CREATE INDEX IF NOT EXISTS transformation_quarantine_batch_idx
 
 CREATE INDEX IF NOT EXISTS transformation_quarantine_retention_idx
     ON etl.transformation_quarantine (rejected_at_utc);
+
+CREATE TABLE IF NOT EXISTS etl.load_runs (
+    load_run_id TEXT PRIMARY KEY,
+    run_id UUID NOT NULL,
+    batch_id UUID NOT NULL,
+    parent_extraction_run_id TEXT,
+    batch_start DATE,
+    batch_end_exclusive DATE,
+    status TEXT NOT NULL CHECK (
+        status IN (
+            'STARTED', 'COMMITTED', 'AUDIT_ONLY',
+            'ROLLED_BACK', 'FAILED', 'UNKNOWN'
+        )
+    ),
+    records_received JSONB NOT NULL DEFAULT '{}'::jsonb,
+    records_inserted JSONB NOT NULL DEFAULT '{}'::jsonb,
+    records_rejected JSONB NOT NULL DEFAULT '{}'::jsonb,
+    validation_results JSONB NOT NULL DEFAULT '{}'::jsonb,
+    error_code TEXT,
+    error_summary TEXT,
+    handoff_location TEXT,
+    code_version TEXT NOT NULL,
+    load_start_ts TIMESTAMPTZ NOT NULL,
+    load_end_ts TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS load_runs_batch_idx
+    ON etl.load_runs (batch_id, load_start_ts DESC);
+
+CREATE INDEX IF NOT EXISTS load_runs_run_idx
+    ON etl.load_runs (run_id, load_start_ts DESC);

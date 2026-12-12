@@ -37,9 +37,14 @@ def run_pipeline(
     output_root: Optional[Path] = None,
     extractor: Optional[WeighToGoExtractor] = None,
     loader: Optional[TargetLoader] = None,
-    correct_source_age_mismatches: bool = False,
+    correct_source_age_mismatches: bool = True,
 ) -> TransformationResult:
-    """Fetch all source tables, validate them, transform, and save CSV reports."""
+    """Fetch all source tables, validate them, transform, and save CSV reports.
+
+    Source ages are reconciled from date of birth by default because the
+    source ``age_in_months`` value can be stale or mistyped. Each correction
+    is recorded as an INFO validation and the raw extracted CSV is preserved.
+    """
     batch_start, batch_end = month_window(period)
     base_output = output_root or ROOT / "data"
     source_output = base_output / "extracted" / period
@@ -140,10 +145,13 @@ def main() -> int:
     )
     parser.add_argument(
         "--correct-source-age-mismatches",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
+        default=True,
         help=(
-            "Use DOB-derived ages when valid source ages disagree, record each "
-            "correction, and preserve the original extracted CSVs"
+            "Use DOB-derived ages when source ages disagree, record each "
+            "correction, and preserve the original extracted CSVs "
+            "(default: enabled; use --no-correct-source-age-mismatches "
+            "for strict manual review)"
         ),
     )
     args = parser.parse_args()

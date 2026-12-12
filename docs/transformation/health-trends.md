@@ -65,7 +65,7 @@ Whitespace treatment does not invent a barangay alias map: `"BRGY 1"` remains di
 | S-04 | `barangay`, `purok` | Trim, collapse whitespace, uppercase; blank/null → `UNSPECIFIED`. | Non-text values are stringified and normalized; source alias is not inferred. |
 | S-05 | Required fields/schema | Validate contracted field presence and expected types before use. | Missing fields/columns are quarantined; missing source schema fields are critical and hold the batch. |
 | S-06 | Nutritional status/supplement categories | Status labels become trimmed uppercase text; null/blank classifications become `UNCLASSIFIED`. Supplement category must be `Vitamin A` or `Deworming`. | Non-text nutritional statuses and unsupported supplement categories are quarantined. |
-| B-05 | `age_months` | Derive full calendar months from child DOB through measurement/administration date; the measurement day must have reached the corresponding birth day. | Date before DOB is quarantined. A valid existing source age mismatch is a warning; the derived value is used. Missing/invalid source age is quarantined under S-03. |
+| B-05 | `age_months` | Derive full calendar months from child DOB through measurement/administration date; the measurement day must have reached the corresponding birth day. | Date before DOB is quarantined. A valid existing source age mismatch is reconciled by the monthly runner (INFO correction); the derived value is used. Missing/invalid source age is quarantined under S-03. |
 
 Dates have no time component in these source columns. Timestamps, if encountered, are reduced to their calendar date as represented in the input; no timezone conversion is inferred for a PostgreSQL `DATE`.
 
@@ -77,7 +77,7 @@ Dates have no time component in these source columns. Timestamps, if encountered
 | B-02 | Require business date in `[batch_start, batch_end_exclusive)`. | `assessment_month` / `supplement_month` as `YYYY-MM`. | Keep output aligned to its parent extraction batch and trend period. |
 | B-03 | Keep source rows only where normalized `status = ACTIVE`. | Active-only dimension/facts; others quarantined. | Exclude source-rejected rows without assuming unsupported `CANCELLED`/`DELETED` codes. |
 | B-04 | Unpivot each assessment into WFA/HFA/WFL classifications, then count by normalized barangay, assessment month, indicator, and status. | `fact_health_trends.total_count`. Each assessment contributes exactly one count to each of three indicators. | Feed the requested Health Trends chart without recalculating supplied classifications. |
-| B-05 | Calculate completed age in months from DOB and event date; compare with source age. | `age_months`; disagreement produces a warning. | Provide a consistent age value for downstream validation while retaining source classification decisions. |
+| B-05 | Calculate completed age in months from DOB and event date; compare with source age. | `age_months`; disagreement is recorded as an INFO correction by the monthly runner (WARNING in strict mode). | Provide a consistent age value for downstream validation while retaining source classification decisions. |
 
 No BMI, WHO z-score, or other clinical value is derived here. Supplement facts are transformed but not included in the assessment-only Health Trends aggregation.
 
@@ -97,7 +97,7 @@ Targets are in schema `etl`, defined in [transformation_schema.sql](../../pipeli
 | `tbl_assessments.id` | `fact_assessment.assessment_id` | `uuid`; source fact key. |
 | `tbl_assessments.child_id` | `fact_assessment.child_key` | `uuid`; join to `dim_child`, B-01. |
 | `tbl_assessments.date_measured` | `fact_assessment.date_measured`, `assessment_month` | `date`, `CHAR(7)`; S-01/B-02. |
-| `tbl_assessments.age_in_months`, `tbl_children.dob` | `fact_assessment.age_months` | `integer`; DOB-derived B-05; mismatch warning. |
+| `tbl_assessments.age_in_months`, `tbl_children.dob` | `fact_assessment.age_months` | `integer`; DOB-derived B-05; mismatch is corrected by the monthly runner by default and recorded as INFO. |
 | `tbl_assessments.weight`, `height` | `fact_assessment.weight_kg`, `height_cm` | `DECIMAL(5,2)`; S-03/C-02. |
 | `tbl_assessments.wfa_status`, `hfa_status`, `wfl_h_status` | same named fact columns | `text`; uppercase/pass-through classifications or `UNCLASSIFIED`; no WHO recalculation. |
 | `tbl_supplements.id`, `child_id` | `fact_supplement.supplement_id`, `child_key` | `uuid`; fact key and B-01 join. |
@@ -115,7 +115,7 @@ Primary keys are `(batch_id, child_key)` for `dim_child`, `(batch_id, assessment
 | Referential integrity | CRITICAL | Every emitted assessment/supplement `child_key` resolves to the same-batch dimension. |
 | Business rules | CRITICAL | Emitted facts are active, within the half-open batch window, have positive measurements/valid nonnegative age, and use valid supplement categories; dimension barangay is non-null. |
 | Health-trend reconciliation | CRITICAL | Sum of trend counts = 3 × accepted assessment-fact rows. |
-| Source versus DOB-derived age | WARNING | Differences are recorded per source row; derived age is used. Warning causes manual review. |
+| Source versus DOB-derived age | WARNING / INFO | Differences are recorded per source row; derived age is used. The monthly runner reconciles them automatically and records INFO corrections; `transform_batch` without the correction option, or the runner with `--no-correct-source-age-mismatches`, leaves them as WARNINGs that require manual review. |
 | Profiling findings | INFO/WARNING | Every nonzero issue is reported with affected count/percentage, sample values, and treatment. |
 
 Every rejected source record increments its table's `records_rejected` metric and produces a quarantine item with `batch_id`, `run_id`, `parent_extraction_run_id`, source table/record ID, rule ID, reason, rejected timestamp, and source record. Credential and parent-contact fields are redacted. Quarantine payloads can still contain child/health data and therefore require restricted database permissions and retention controls. `transform_batch` logs each rejection without logging the rejected record itself.
@@ -128,10 +128,10 @@ Acceptance threshold is based on the total input rows across all three source ta
 
 The rate is `sum(records_rejected) / sum(records_read)`; an empty input has a zero rate but still requires the operator to confirm that the batch is expected before approval. Rejection records remain quarantined for review regardless of the run decision.
 
-By default, a source age that disagrees with the DOB-derived age leaves the batch in `MANUAL_REVIEW`. When DOB is confirmed as authoritative, the operator may run with `--correct-source-age-mismatches`: the fact uses the DOB-derived age, each correction is recorded as an INFO validation, and the original extracted CSV remains unchanged. This option does not repair missing/invalid ages, which remain quarantined under S-03, and it does not update the source database. Example:
+The monthly runner treats DOB as authoritative by default: when a source age disagrees, the fact uses the DOB-derived age, each correction is recorded as an INFO validation, and the original extracted CSV remains unchanged. This does not repair missing/invalid ages, which remain quarantined under S-03, and it does not update the source database. To require manual review for age mismatches instead, run with the strict opt-out:
 
 ```powershell
-python -m scripts.run_pipeline --period 2026-04 --load --correct-source-age-mismatches
+python -m scripts.run_pipeline --period 2026-04 --load --no-correct-source-age-mismatches
 ```
 
 Run metadata includes `run_id`, `parent_extraction_run_id`, deterministic `batch_id`, batch window, start/end timestamps, status, per-table records read/output/rejected, applied rule counts, profile rows, and validation results. Audit and quarantine retention is 12 months; deletion is a monthly scheduled, database-owner-managed job. Restrict write access to the pipeline service account, read access to authorized maintainers/MNAO reviewers, and administration to DBAs. The SQL schema does not create roles or a retention job because target role names and deployment privileges are not configured.
